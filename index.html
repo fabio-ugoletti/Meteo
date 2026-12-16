@@ -88,7 +88,7 @@ th{font-weight:600;color:var(--mute)}
 <script>
 let LAT=44.4949, LON=11.3426, PLACE='Bologna';
 // Versione della pagina: aggiornare ad ogni aggiunta o rimozione di funzioni
-const VERSION='1.4';
+const VERSION='1.5';
 const MODELS=[
   {id:'ecmwf_ifs025',name:'ECMWF IFS',kind:'Fisici',color:'#1E6FD9',meta:'ecmwf_ifs025'},
   {id:'gfs_seamless',name:'NOAA GFS',kind:'Fisici',color:'#14B8C4',meta:'ncep_gfs025'},
@@ -182,7 +182,7 @@ async function checkUpdate(){
     const m=(await r.text()).match(/const VERSION='([^']+)'/);
     if(m&&m[1]!==VERSION){
       $('newvtxt').textContent='È disponibile la versione '+m[1]+'.';
-      $('newvbtn').onclick=()=>location.replace(location.pathname+'?v='+encodeURIComponent(m[1]));
+      $('newvbtn').onclick=()=>location.replace(location.pathname+'?t='+Date.now());
       $('newv').hidden=false;
     }
   }catch(e){}
@@ -325,6 +325,7 @@ try{
   if(sv&&isFinite(sv.LAT)&&isFinite(sv.LON)){LAT=sv.LAT;LON=sv.LON;PLACE=String(sv.PLACE)}
 }catch(e){}
 $('ver').textContent='v'+VERSION;
+if(location.protocol!=='file:'&&location.search) history.replaceState(null,'',location.pathname+location.hash);
 buildControls();
 $('refresh').onclick=load;
 load();
