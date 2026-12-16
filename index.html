@@ -81,6 +81,7 @@ th{font-weight:600;color:var(--mute)}
     <svg id="chart" viewBox="0 0 900 360" role="img" aria-label="Grafico di confronto tra i modelli"></svg>
   </div>
 
+  <p class="note" id="mnote" hidden></p>
   <div class="tw"><table id="tbl"></table></div>
   <p class="note">Dati e ricerca località: Open-Meteo (coordinate <span id="coords">44.49, 11.34</span>). La linea tratteggiata è la media semplice dei modelli selezionati, senza pesi: è un punto di partenza, non un sistema di blending addestrato. Per allerte e fenomeni localizzati fai riferimento al servizio meteorologico regionale e alla Protezione civile.</p>
 </main>
@@ -88,7 +89,7 @@ th{font-weight:600;color:var(--mute)}
 <script>
 let LAT=44.4949, LON=11.3426, PLACE='Bologna';
 // Versione della pagina: aggiornare ad ogni aggiunta o rimozione di funzioni
-const VERSION='1.6';
+const VERSION='1.7';
 const MODELS=[
   {id:'ecmwf_ifs025',name:'ECMWF IFS',kind:'Fisici',color:'#1E6FD9',meta:'ecmwf_ifs025'},
   {id:'gfs_seamless',name:'NOAA GFS',kind:'Fisici',color:'#14B8C4',meta:'ncep_gfs025'},
@@ -99,7 +100,7 @@ const MODELS=[
 const cum=a=>{let s=0;return a.map(v=>v==null?null:(s+=v))};
 const METRICS={
   temperature_2m:{label:'Temperatura',unit:'°C',fn:a=>a,agg:v=>Math.max(...v),aggLabel:'Massima del giorno',dec:1},
-  precipitation:{label:'Pioggia',unit:'mm',fn:cum,agg:v=>v.reduce((x,y)=>x+y,0),aggLabel:'Totale del giorno',dec:1},
+  precipitation:{label:'Pioggia cumulata',unit:'mm',note:'Ogni punto del grafico è il totale di pioggia caduto dall’inizio della previsione. Una linea che sale indica pioggia, una linea piatta indica che in quel periodo non piove. Il totale di ogni singolo giorno è nella tabella. Include anche la neve, come acqua equivalente.',fn:cum,agg:v=>v.reduce((x,y)=>x+y,0),aggLabel:'Totale del giorno',dec:1},
   wind_speed_10m:{label:'Vento',unit:'km/h',fn:a=>a,agg:v=>Math.max(...v),aggLabel:'Massimo del giorno',dec:0},
   temperature_850hPa:{label:'T a 850 hPa',unit:'°C',fn:a=>a,agg:v=>v.reduce((x,y)=>x+y,0)/v.length,aggLabel:'Media del giorno',dec:1},
   temperature_500hPa:{label:'T a 500 hPa',unit:'°C',fn:a=>a,agg:v=>v.reduce((x,y)=>x+y,0)/v.length,aggLabel:'Media del giorno',dec:1},
@@ -211,6 +212,7 @@ const fmt=(v,d)=>v==null?'–':v.toFixed(d);
 
 function draw(){
   const M=METRICS[metric], list=act(), svg=$('chart');
+  $('mnote').textContent=M.note||''; $('mnote').hidden=!M.note;
   const W=900,H=360,L=46,R=12,T=12,B=28, n=times.length;
   const S=list.map(m=>({m,v:M.fn(data[m.id][metric])}));
   const lo=[],hi=[],avg=[];
