@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modelli meteo a confronto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F2F5F7;--ink:#10222E;--mute:#586B77;--line:#D3DCE2;--card:#FFFFFF;--band:rgba(16,34,46,.09)}
+@media (prefers-color-scheme:dark){:root{--bg:#0E1A22;--ink:#E6EEF2;--mute:#93A7B3;--line:#2A3C48;--card:#14252F;--band:rgba(230,238,242,.12)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Schibsted Grotesk",system-ui,sans-serif;line-height:1.5}
+main{max-width:960px;margin:0 auto;padding:28px 18px 48px}
+h1{font-size:clamp(28px,5.5vw,46px);line-height:1.05;letter-spacing:-.025em;font-weight:800;margin:0 0 8px}
+.lead{color:var(--mute);margin:0 0 24px;max-width:60ch}
+.controls{display:flex;flex-wrap:wrap;gap:10px 28px;margin-bottom:16px}
+.group{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+.group b{font-weight:600;color:var(--mute);font-size:14px}
+label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:15px}
+label i{width:20px;height:6px;border-radius:3px;display:inline-block}
+input[type=checkbox]{accent-color:var(--ink)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tabs button{font:inherit;font-weight:600;padding:7px 14px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+#read{min-height:44px;font-size:14px;display:flex;flex-wrap:wrap;gap:2px 16px;align-items:center;color:var(--mute)}
+#read span{display:inline-flex;align-items:center;gap:5px;color:var(--ink)}
+#read s{width:9px;height:9px;border-radius:50%;display:inline-block;text-decoration:none}
+svg{width:100%;height:auto;display:block;touch-action:pan-y}
+.tw{overflow-x:auto;margin-top:18px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--mute)}
+.sp{display:inline-block;height:6px;background:var(--ink);border-radius:3px;margin-right:6px;vertical-align:middle;opacity:.5}
+.note{color:var(--mute);font-size:13px;margin-top:18px;max-width:70ch}
+#status{margin:10px 0;color:var(--mute)}
+#status button{font:inherit;margin-left:8px}
+.search{position:relative;margin-bottom:18px;max-width:420px}
+.search input{width:100%;font:inherit;padding:9px 12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px}
+#hits{list-style:none;margin:4px 0 0;padding:0;position:absolute;left:0;right:0;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#hits:empty{display:none}
+#hits button{width:100%;text-align:left;font:inherit;padding:9px 12px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+#hits button:hover,#hits button:focus-visible{background:var(--bg)}
+#hits small{color:var(--mute)}
+#hits .none{padding:9px 12px;color:var(--mute)}
+.bar{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+#refresh{font:inherit;font-weight:600;padding:7px 16px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:999px;cursor:pointer}
+#refresh:disabled{opacity:.5;cursor:default}
+#upd{color:var(--mute);font-size:14px}
+.run{color:var(--mute);font-size:12px}
+@media (prefers-reduced-motion:no-preference){.panel{transition:opacity .2s}}
+</style>
+</head>
+<body>
+<main>
+  <h1><span id="place">Bologna</span>, modelli a confronto</h1>
+  <p class="lead">Previsioni a 7 giorni di modelli fisici e modelli AI, affiancate. La fascia grigia mostra quanto i modelli divergono: più è stretta, più sono d’accordo.</p>
+
+  <div class="search">
+    <input id="q" type="search" placeholder="Cerca una località, ad esempio Rimini" aria-label="Cerca una località" autocomplete="off">
+    <ul id="hits"></ul>
+  </div>
+  <div class="bar"><button id="refresh" type="button">Aggiorna</button><span id="upd"></span></div>
+  <div class="controls" id="toggles"></div>
+  <div class="tabs" id="tabs" role="group" aria-label="Variabile"></div>
+  <div id="status">Caricamento dei dati…</div>
+
+  <div class="panel">
+    <div id="read" aria-live="polite">Passa il cursore sul grafico per leggere i valori.</div>
+    <svg id="chart" viewBox="0 0 900 360" role="img" aria-label="Grafico di confronto tra i modelli"></svg>
+  </div>
+
+  <div class="tw"><table id="tbl"></table></div>
+  <p class="note">Dati e ricerca località: Open-Meteo (coordinate <span id="coords">44.49, 11.34</span>). La linea tratteggiata è la media semplice dei modelli selezionati, senza pesi: è un punto di partenza, non un sistema di blending addestrato. Per allerte e fenomeni localizzati fai riferimento al servizio meteorologico regionale e alla Protezione civile.</p>
+</main>
+
+<script>
+let LAT=44.4949, LON=11.3426, PLACE='Bologna';
+const MODELS=[
+  {id:'ecmwf_ifs025',name:'ECMWF IFS',kind:'Fisici',color:'#1E6FD9',meta:'ecmwf_ifs025'},
+  {id:'icon_global',name:'DWD ICON',kind:'Fisici',color:'#2E9E4F',meta:'dwd_icon'},
+  {id:'gfs_seamless',name:'NOAA GFS',kind:'Fisici',color:'#14B8C4',meta:'ncep_gfs025'},
+  {id:'ecmwf_aifs025_single',name:'ECMWF AIFS',kind:'AI',color:'#D81B60',meta:'ecmwf_aifs025_single'},
+  {id:'ncep_aigfs025',name:'NOAA AIGFS',kind:'AI',color:'#F57C00',meta:'ncep_aigfs025'}
+];
+const cum=a=>{let s=0;return a.map(v=>v==null?null:(s+=v))};
+const METRICS={
+  temperature_2m:{label:'Temperatura',unit:'°C',fn:a=>a,agg:v=>Math.max(...v),aggLabel:'Massima del giorno',dec:1},
+  precipitation:{label:'Pioggia',unit:'mm',fn:cum,agg:v=>v.reduce((x,y)=>x+y,0),aggLabel:'Totale del giorno',dec:1},
+  wind_speed_10m:{label:'Vento',unit:'km/h',fn:a=>a,agg:v=>Math.max(...v),aggLabel:'Massimo del giorno',dec:0},
+  temperature_850hPa:{label:'T a 850 hPa',unit:'°C',fn:a=>a,agg:v=>v.reduce((x,y)=>x+y,0)/v.length,aggLabel:'Media del giorno',dec:1},
+  temperature_500hPa:{label:'T a 500 hPa',unit:'°C',fn:a=>a,agg:v=>v.reduce((x,y)=>x+y,0)/v.length,aggLabel:'Media del giorno',dec:1},
+  geopotential_height_500hPa:{label:'Geopotenziale 500 hPa',unit:'m',fn:a=>a,agg:v=>v.reduce((x,y)=>x+y,0)/v.length,aggLabel:'Media del giorno',dec:0}
+};
+let metric='temperature_2m', times=[], data={}, on=new Set(MODELS.map(m=>m.id));
+const $=id=>document.getElementById(id);
+
+function buildControls(){
+  const t=$('toggles');
+  ['Fisici','AI'].forEach(k=>{
+    const g=document.createElement('div');g.className='group';
+    g.innerHTML='<b>'+k+'</b>';
+    MODELS.filter(m=>m.kind===k).forEach(m=>{
+      const l=document.createElement('label');
+      l.innerHTML='<input type="checkbox" checked><i style="background:'+m.color+'"></i>'+m.name+' <span class="run" id="run-'+m.id+'"></span>';
+      l.querySelector('input').onchange=e=>{e.target.checked?on.add(m.id):on.delete(m.id);render()};
+      g.appendChild(l);
+    });
+    t.appendChild(g);
+  });
+  const tabs=$('tabs');
+  Object.entries(METRICS).forEach(([k,v])=>{
+    const b=document.createElement('button');
+    b.textContent=v.label;b.setAttribute('aria-pressed',k===metric);
+    b.onclick=()=>{metric=k;[...tabs.children].forEach(c=>c.setAttribute('aria-pressed',c===b));render()};
+    tabs.appendChild(b);
+  });
+}
+
+async function load(){
+  $('refresh').disabled=true;
+  $('status').textContent='Caricamento dei dati…';
+  const vars=Object.keys(METRICS).join(',');
+  const core='temperature_2m,precipitation,wind_speed_10m';
+  const mk=v=>'https://api.open-meteo.com/v1/forecast?latitude='+LAT+'&longitude='+LON+
+    '&hourly='+v+'&timezone=auto&forecast_days=7&models=';
+  const res=await Promise.allSettled(MODELS.map(async m=>{
+    let r=await fetch(mk(vars)+m.id,{cache:'no-store'});
+    if(!r.ok) r=await fetch(mk(core)+m.id,{cache:'no-store'});
+    if(!r.ok) throw new Error(m.id);
+    return r.json();
+  }));
+  const good=res.find(x=>x.status==='fulfilled');
+  if(!good){
+    $('status').innerHTML='Impossibile scaricare i dati. Controlla la connessione e riprova. <button id="retry">Riprova</button>';
+    $('retry').onclick=load;
+    $('refresh').disabled=false;
+    return;
+  }
+  times=good.value.hourly.time;
+  const missing=[];
+  MODELS.forEach((m,k)=>{
+    const x=res[k];
+    data[m.id]={}; m.ok=false;
+    if(x.status==='fulfilled'){
+      const h=x.value.hourly;
+      Object.keys(METRICS).forEach(v=>{data[m.id][v]=h[v+'_'+m.id]||h[v]||[]});
+      const t=data[m.id].temperature_2m;
+      m.ok=t.length===times.length&&t.some(y=>y!=null);
+    }
+    if(!m.ok) missing.push(m.name);
+  });
+  $('status').textContent=missing.length?'Non disponibili al momento: '+missing.join(', ')+'.':'';
+  $('place').textContent=PLACE;
+  $('coords').textContent=LAT.toFixed(2)+', '+LON.toFixed(2);
+  document.title=PLACE+': modelli meteo a confronto';
+  $('upd').textContent='Aggiornato alle '+new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
+  $('refresh').disabled=false;
+  loadRuns();
+  render();
+}
+
+async function loadRuns(){
+  MODELS.forEach(async m=>{
+    const el=$('run-'+m.id); if(!el) return;
+    el.textContent=''; el.title='';
+    if(!m.ok) return;
+    try{
+      const r=await fetch('https://api.open-meteo.com/data/'+m.meta+'/static/meta.json',{cache:'no-store'});
+      if(!r.ok) throw new Error(r.status);
+      const j=await r.json();
+      const d=new Date(j.last_run_initialisation_time*1000);
+      el.textContent='run '+d.toLocaleString('it-IT',{timeZone:'UTC',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' UTC';
+      el.title='Ora di inizializzazione dell’ultimo run del modello, in UTC';
+    }catch(e){ el.textContent='run n/d' }
+  });
+}
+
+function render(){ if(times.length){draw();table();} }
+const act=()=>MODELS.filter(m=>m.ok&&on.has(m.id));
+const fmt=(v,d)=>v==null?'–':v.toFixed(d);
+
+function draw(){
+  const M=METRICS[metric], list=act(), svg=$('chart');
+  const W=900,H=360,L=46,R=12,T=12,B=28, n=times.length;
+  const S=list.map(m=>({m,v:M.fn(data[m.id][metric])}));
+  const lo=[],hi=[],avg=[];
+  for(let i=0;i<n;i++){
+    const xs=S.map(s=>s.v[i]).filter(x=>x!=null);
+    lo.push(xs.length?Math.min(...xs):null);
+    hi.push(xs.length?Math.max(...xs):null);
+    avg.push(xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null);
+  }
+  const all=[...lo,...hi].filter(x=>x!=null);
+  if(!all.length){svg.innerHTML='<text x="450" y="180" text-anchor="middle" fill="currentColor">Seleziona almeno un modello.</text>';return}
+  let a=Math.min(...all), b=Math.max(...all);
+  if(metric==='precipitation')a=0;
+  if(b-a<1)b=a+1;
+  const pad=(b-a)*.06; if(metric!=='precipitation')a-=pad; b+=pad;
+  const X=i=>L+i*(W-L-R)/(n-1), Y=v=>T+(1-(v-a)/(b-a))*(H-T-B);
+  let g='';
+  for(let k=0;k<=4;k++){
+    const v=a+(b-a)*k/4, y=Y(v);
+    g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)"/>'+
+       '<text x="'+(L-8)+'" y="'+(y+4)+'" text-anchor="end" font-size="12" fill="var(--mute)">'+v.toFixed(M.dec)+'</text>';
+  }
+  g+='<text x="'+L+'" y="10" font-size="12" fill="var(--mute)" dy="-1">'+M.unit+'</text>';
+  times.forEach((t,i)=>{
+    if(t.endsWith('T00:00')){
+      const d=new Date(t).toLocaleDateString('it-IT',{weekday:'short',day:'numeric'});
+      g+='<line x1="'+X(i)+'" x2="'+X(i)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="var(--line)" stroke-dasharray="2 4"/>'+
+         '<text x="'+(X(i)+4)+'" y="'+(H-8)+'" font-size="12" fill="var(--mute)">'+d+'</text>';
+    }
+  });
+  if(metric!=='precipitation'){
+    let up='',dn=[];
+    for(let i=0;i<n;i++) if(hi[i]!=null){up+=(up?'L':'M')+X(i)+','+Y(hi[i]);dn.push(X(i)+','+Y(lo[i]))}
+    g+='<path d="'+up+'L'+dn.reverse().join('L')+'Z" fill="var(--band)"/>';
+  }else{
+    let up='',dn=[];
+    for(let i=0;i<n;i++) if(hi[i]!=null){up+=(up?'L':'M')+X(i)+','+Y(hi[i]);dn.push(X(i)+','+Y(lo[i]))}
+    g+='<path d="'+up+'L'+dn.reverse().join('L')+'Z" fill="var(--band)"/>';
+  }
+  const path=v=>{let d='',pen=false;v.forEach((y,i)=>{if(y==null){pen=false;return}d+=(pen?'L':'M')+X(i).toFixed(1)+','+Y(y).toFixed(1);pen=true});return d};
+  S.forEach(s=>{g+='<path d="'+path(s.v)+'" fill="none" stroke="'+s.m.color+'" stroke-width="2" stroke-linejoin="round"/>'});
+  g+='<path d="'+path(avg)+'" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6 4"/>';
+  g+='<line id="cur" y1="'+T+'" y2="'+(H-B)+'" stroke="var(--ink)" opacity="0"/>';
+  svg.innerHTML=g;
+  svg._s={S,avg,X,n,L,R,W};
+  $('read').textContent='Passa il cursore sul grafico per leggere i valori.';
+}
+
+$('chart').addEventListener('pointermove',e=>{
+  const svg=$('chart'), c=svg._s; if(!c) return;
+  const r=svg.getBoundingClientRect();
+  const px=(e.clientX-r.left)/r.width*c.W;
+  const i=Math.max(0,Math.min(c.n-1,Math.round((px-c.L)/(c.W-c.L-c.R)*(c.n-1))));
+  const cur=$('cur'); cur.setAttribute('x1',c.X(i));cur.setAttribute('x2',c.X(i));cur.setAttribute('opacity','.4');
+  const d=new Date(times[i]).toLocaleString('it-IT',{weekday:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  const u=METRICS[metric].unit, dec=METRICS[metric].dec;
+  $('read').innerHTML='<b style="color:var(--ink)">'+d+'</b>'+
+    c.S.map(s=>'<span><s style="background:'+s.m.color+'"></s>'+s.m.name+' '+fmt(s.v[i],dec)+'</span>').join('')+
+    '<span>Media '+fmt(c.avg[i],dec)+' '+u+'</span>';
+});
+
+function table(){
+  const M=METRICS[metric], list=act(), el=$('tbl');
+  if(!list.length){el.innerHTML='';return}
+  const days=[...new Set(times.map(t=>t.slice(0,10)))];
+  const rows=days.map(day=>{
+    const vals=list.map(m=>{
+      const v=times.map((t,i)=>t.startsWith(day)?data[m.id][metric][i]:null).filter(x=>x!=null);
+      return v.length?M.agg(v):null;
+    });
+    const ok=vals.filter(x=>x!=null);
+    return {day,vals,sp:ok.length>1?Math.max(...ok)-Math.min(...ok):null};
+  });
+  const mx=Math.max(...rows.map(r=>r.sp||0),.01);
+  el.innerHTML='<thead><tr><th>'+M.aggLabel+' ('+M.unit+')</th>'+list.map(m=>'<th style="color:'+m.color+'">'+m.name+'</th>').join('')+'<th>Scarto</th></tr></thead><tbody>'+
+    rows.map(r=>'<tr><td>'+new Date(r.day).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'short'})+'</td>'+
+      r.vals.map(v=>'<td>'+fmt(v,M.dec)+'</td>').join('')+
+      '<td><span class="sp" style="width:'+Math.round((r.sp||0)/mx*40)+'px"></span>'+fmt(r.sp,M.dec)+'</td></tr>').join('')+'</tbody>';
+}
+
+function setPlace(p){
+  LAT=p.latitude;LON=p.longitude;PLACE=p.name;
+  try{localStorage.setItem('meteo-place',JSON.stringify({LAT,LON,PLACE}))}catch(e){}
+  load();
+}
+async function search(q){
+  const box=$('hits');
+  try{
+    const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=6&language=it&format=json');
+    const res=(await r.json()).results||[];
+    box.innerHTML='';
+    if(!res.length){box.innerHTML='<li class="none">Nessuna località trovata.</li>';return}
+    res.forEach(p=>{
+      const li=document.createElement('li'),b=document.createElement('button'),sm=document.createElement('small');
+      b.type='button';
+      sm.textContent=[p.admin1,p.country].filter(Boolean).join(', ');
+      b.append(p.name+' ',sm);
+      b.onclick=()=>{box.innerHTML='';$('q').value='';setPlace(p)};
+      li.appendChild(b);box.appendChild(li);
+    });
+  }catch(e){box.innerHTML='<li class="none">Ricerca non disponibile. Riprova.</li>'}
+}
+let timer;
+$('q').addEventListener('input',e=>{
+  clearTimeout(timer);
+  const q=e.target.value.trim();
+  if(q.length<2){$('hits').innerHTML='';return}
+  timer=setTimeout(()=>search(q),300);
+});
+try{
+  const sv=JSON.parse(localStorage.getItem('meteo-place'));
+  if(sv&&isFinite(sv.LAT)&&isFinite(sv.LON)){LAT=sv.LAT;LON=sv.LON;PLACE=String(sv.PLACE)}
+}catch(e){}
+buildControls();
+$('refresh').onclick=load;
+load();
+</script>
+</body>
+</html>
