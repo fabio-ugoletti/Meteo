@@ -71,7 +71,7 @@ th{font-weight:600;color:var(--mute)}
     <input id="q" type="search" placeholder="Cerca una località, ad esempio Rimini" aria-label="Cerca una località" autocomplete="off">
     <ul id="hits"></ul>
   </div>
-  <div class="bar"><button id="refresh" type="button">Aggiorna</button><span id="upd"></span></div>
+  <div class="bar"><button id="refresh" type="button">Aggiorna modelli</button><span id="upd"></span></div>
   <div class="controls" id="toggles"></div>
   <div class="tabs" id="tabs" role="group" aria-label="Variabile"></div>
   <div id="status">Caricamento dei dati…</div>
@@ -88,7 +88,7 @@ th{font-weight:600;color:var(--mute)}
 <script>
 let LAT=44.4949, LON=11.3426, PLACE='Bologna';
 // Versione della pagina: aggiornare ad ogni aggiunta o rimozione di funzioni
-const VERSION='1.5';
+const VERSION='1.6';
 const MODELS=[
   {id:'ecmwf_ifs025',name:'ECMWF IFS',kind:'Fisici',color:'#1E6FD9',meta:'ecmwf_ifs025'},
   {id:'gfs_seamless',name:'NOAA GFS',kind:'Fisici',color:'#14B8C4',meta:'ncep_gfs025'},
